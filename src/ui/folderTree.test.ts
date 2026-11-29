@@ -4,7 +4,7 @@ import { Entry } from "../types";
 import { renderTreePopover, TreeUpwardAdapter } from "./folderTree";
 
 interface CreateElOpts {
-	cls?: string;
+	cls?: string | string[];
 	text?: string;
 	attr?: Record<string, string>;
 }
@@ -54,10 +54,15 @@ class FakeElement {
 		return this.createChild("span", opts);
 	}
 
+	createSvg(tag: string, opts?: CreateElOpts): FakeElement {
+		return this.createChild(tag, opts);
+	}
+
 	private createChild(tag: string, opts?: CreateElOpts): FakeElement {
 		const child = new FakeElement(tag, this.onFocus);
 		if (opts?.cls) {
-			for (const cls of opts.cls.split(" ")) {
+			const classes = Array.isArray(opts.cls) ? opts.cls : opts.cls.split(" ");
+			for (const cls of classes) {
 				if (cls) child.classes.add(cls);
 			}
 		}

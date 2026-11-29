@@ -1,8 +1,8 @@
 {
 	"id": "navilinks",
 	"name": "Navi Links",
-	"version": "1.0.0",
-	"minAppVersion": "1.4.0",
+	"version": "1.0.1",
+	"minAppVersion": "1.7.2",
 	"description": "Navigation bar that helps traverse notes inside a note view. No side panel required. It includes backlinks chain, outline with headings, local folders view, and outgoing links.",
 	"author": "madEx",
 	"authorUrl": "",

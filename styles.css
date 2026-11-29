@@ -16,13 +16,10 @@
 	color: var(--text-muted);
 	font-size: var(--font-ui-small);
 	background-color: var(--background-primary);
-	scrollbar-width: none;
 }
 
-@supports not (scrollbar-width: none) {
-	.navilinks-bar::-webkit-scrollbar {
-		display: none;
-	}
+.navilinks-bar::-webkit-scrollbar {
+	display: none;
 }
 
 .navilinks-bar-track {

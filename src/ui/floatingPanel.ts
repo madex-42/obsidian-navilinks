@@ -68,7 +68,7 @@ export abstract class FloatingPanel {
 		};
 		const onKeyDown = (evt: KeyboardEvent) => this.onKeyDown(evt);
 		const onScroll = (evt: Event) => {
-			if (evt.target instanceof Node && this.containsTarget(evt.target, false)) return;
+			if (evt.target instanceof win.Node && this.containsTarget(evt.target, false)) return;
 			this.close();
 		};
 		const onResize = () => this.close();

@@ -73,18 +73,18 @@ export function resolveIcon(key: IconKey): string {
 
 function applyTriangleSvg(el: HTMLElement, className: string, points: string): void {
 	el.empty();
-	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-	svg.setAttribute("class", `svg-icon ${className}`);
-	svg.setAttribute("viewBox", "0 0 24 24");
-	svg.setAttribute("width", "100%");
-	svg.setAttribute("height", "100%");
-	svg.setAttribute("fill", "currentColor");
-	svg.setAttribute("stroke", "none");
-	svg.setAttribute("aria-hidden", "true");
-	const polygon = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
-	polygon.setAttribute("points", points);
-	svg.appendChild(polygon);
-	el.appendChild(svg);
+	const svg = el.createSvg("svg", {
+		cls: ["svg-icon", className],
+		attr: {
+			viewBox: "0 0 24 24",
+			width: "100%",
+			height: "100%",
+			fill: "currentColor",
+			stroke: "none",
+			"aria-hidden": "true",
+		},
+	});
+	svg.createSvg("polygon", { attr: { points } });
 }
 
 export function applyIcon(el: HTMLElement, key: IconKey): void {

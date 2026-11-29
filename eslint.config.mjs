@@ -1,37 +1,34 @@
-import tseslint from "typescript-eslint";
+import { defineConfig, globalIgnores } from "eslint/config";
+import obsidianmd from "eslint-plugin-obsidianmd";
+import globals from "globals";
 
-export default tseslint.config(
-	tseslint.configs.recommended,
+export default defineConfig([
+	globalIgnores([
+		"node_modules",
+		"main.js",
+		"obsidian-vault",
+		"esbuild.config.mjs",
+		"stylelint.config.mjs",
+		"version-bump.mjs",
+		"scripts",
+	]),
+	...obsidianmd.configs.recommended,
 	{
-		files: ["src/**/*.ts"],
 		languageOptions: {
-			parser: tseslint.parser,
-			parserOptions: {
-				project: "./tsconfig.json",
-				sourceType: "module",
-			},
 			globals: {
-				// Obsidian plugin environment
-				document: "readonly",
-				window: "readonly",
-				console: "readonly",
-				setTimeout: "readonly",
-				clearTimeout: "readonly",
+				...globals.browser,
 			},
-		},
-		rules: {
-			"@typescript-eslint/no-explicit-any": "off",
-			"@typescript-eslint/no-this-alias": "off",
-			"@typescript-eslint/no-unused-vars": [
-				"error",
-				{ argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
-			],
-			"@typescript-eslint/no-floating-promises": "off",
-			"prefer-const": "error",
-			"no-var": "error",
+			parserOptions: {
+				projectService: {
+					allowDefaultProject: ["eslint.config.*"],
+				},
+			},
 		},
 	},
 	{
-		ignores: ["main.js", "node_modules/**", "obsidian-vault/**", "esbuild.config.mjs", "version-bump.mjs"],
-	}
-);
+		files: ["**/*.test.ts"],
+		rules: {
+			"@typescript-eslint/no-floating-promises": "off",
+		},
+	},
+]);

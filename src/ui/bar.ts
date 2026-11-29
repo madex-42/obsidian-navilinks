@@ -1,4 +1,4 @@
-import { FileView, Platform, TFile, UserEvent } from "obsidian";
+import { FileView, Platform, TFile } from "obsidian";
 import type { ChainStep } from "../model/backlinkChain";
 import { BarModel, createFolderLoader, createUpwardNavigation, resolveBarModel } from "../model/barModel";
 import type { ExcludeMatcher } from "../model/glob";
@@ -125,7 +125,7 @@ export class NaviBar {
 
 	private openEntry(entry: Entry, evt: MouseEvent | KeyboardEvent): void {
 		FloatingPanel.closeCurrent();
-		void this.host.navigation.activateEntry(entry, this.view, evt as UserEvent);
+		void this.host.navigation.activateEntry(entry, this.view, evt);
 	}
 
 	private handleEntryActivation(entry: Entry, evt: MouseEvent | KeyboardEvent, panel: FloatingPanel): void {
@@ -255,7 +255,7 @@ export class NaviBar {
 					links,
 					onLink: (link, evt) => {
 						popover.close();
-						void this.host.navigation.activateLink(link, this.view, evt as UserEvent);
+						void this.host.navigation.activateLink(link, this.view, evt);
 					},
 				});
 			},
