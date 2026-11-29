@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build output
+main.js
+.test-build/
+main.js.map
+*.js.map
+
+# Obsidian plugin dev
+data.json
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor / OS
+.DS_Store
+.vscode/**/!(extensions.json)
+
+# Env
+.env
+.env.local
+
+# Obsidian workspace state
+obsidian-vault/.obsidian/workspace.json
+
+# Untracked files
+*.af~lock~

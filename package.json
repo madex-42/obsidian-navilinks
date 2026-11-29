@@ -1,0 +1,30 @@
+{
+  "name": "navilinks-for-obsidian",
+  "version": "1.0.0",
+  "description": "",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "lint": "eslint src",
+    "test": "node scripts/test.mjs",
+    "version": "node version-bump.mjs && git add manifest.json versions.json",
+    "copy-to-vault": "node -e \"const fs = require('fs'); const files = ['main.js', 'manifest.json', 'styles.css']; const dest = 'obsidian-vault/.obsidian/plugins/navilinks/'; files.forEach(f => fs.copyFileSync(f, dest + f));\"",
+    "build-to-vault": "npm run build && npm run copy-to-vault",
+    "copy-to-icloud": "sh scripts/copy-to-icloud.sh"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "GPL-3.0",
+  "type": "commonjs",
+  "devDependencies": {
+    "@types/node": "^26.1.0",
+    "@typescript-eslint/parser": "^8.65.0",
+    "builtin-modules": "^5.3.0",
+    "esbuild": "^0.28.1",
+    "eslint": "^10.7.0",
+    "obsidian": "^1.13.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.65.0"
+  }
+}
