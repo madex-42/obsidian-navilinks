@@ -19,11 +19,13 @@ export type IconKey =
 	| "warning"
 	| "chevronDown"
 	| "chevronRight"
+	| "arrowRight"
 	| "chevronUp"
 	| "chevronLeft"
 	| "chevronsUpDown"
 	| "triangleLeft"
 	| "triangleUp"
+	| "listTree"
 	| `h${1 | 2 | 3 | 4 | 5 | 6}`;
 
 /** Preferred Obsidian (Lucide) icon ids with fallbacks for older app versions. */
@@ -46,11 +48,13 @@ const CANDIDATES: Record<IconKey, string[]> = {
 	warning: ["triangle-alert", "alert-triangle", "alert-circle"],
 	chevronDown: ["chevron-down"],
 	chevronRight: ["chevron-right"],
+	arrowRight: ["arrow-right"],
 	chevronUp: ["chevron-up", "arrow-up"],
 	chevronLeft: ["chevron-left", "arrow-left"],
 	chevronsUpDown: ["chevrons-up-down", "chevron-down"],
 	triangleLeft: ["triangle", "play", "arrow-left"],
 	triangleUp: ["triangle", "chevron-up", "arrow-up"],
+	listTree: ["list-tree", "chevrons-up"],
 	h1: ["heading-1", "heading"],
 	h2: ["heading-2", "heading"],
 	h3: ["heading-3", "heading"],

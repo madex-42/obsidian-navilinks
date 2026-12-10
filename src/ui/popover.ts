@@ -12,6 +12,8 @@ export interface PopoverOptions {
 	alignIcon?: PopoverIconAlign;
 }
 
+const POPOVER_GAP = 10;
+
 /**
  * Small dropdown panel anchored to a control. Opens below its anchor.
  * An outside press, Escape or opening another panel closes it. Obsidian's
@@ -23,6 +25,7 @@ export class Popover extends FloatingPanel {
 	private readonly alignMode: "start" | "center";
 	private readonly boundaryEl: HTMLElement | null;
 	private readonly alignIcon: PopoverIconAlign | null;
+	private dotEl: HTMLElement | null = null;
 
 	private constructor(
 		anchor: HTMLElement,
@@ -45,6 +48,12 @@ export class Popover extends FloatingPanel {
 		FloatingPanel.toggleFor(anchor, () => new Popover(anchor, build, options));
 	}
 
+	override close(): void {
+		this.dotEl?.remove();
+		this.dotEl = null;
+		super.close();
+	}
+
 	protected renderContent(container: HTMLElement): void {
 		this.build(container, this);
 	}
@@ -53,9 +62,10 @@ export class Popover extends FloatingPanel {
 		const el = this.el;
 		if (!el) return;
 		const rect = this.alignTo.getBoundingClientRect();
-		const bottom = this.anchor.getBoundingClientRect().bottom;
+		const anchorRect = this.anchor.getBoundingClientRect();
 		const margin = 8;
-		el.style.maxHeight = `${Math.max(120, win.innerHeight - bottom - margin * 2)}px`;
+		const top = anchorRect.bottom + POPOVER_GAP;
+		el.style.maxHeight = `${Math.max(120, win.innerHeight - top - margin)}px`;
 		const width = el.offsetWidth;
 
 		let targetLeft = rect.left;
@@ -70,7 +80,6 @@ export class Popover extends FloatingPanel {
 
 			// Priority constraint: the panel must stay beneath the anchor button
 			// so the button stays horizontally over the popover
-			const anchorRect = this.anchor.getBoundingClientRect();
 			const inset = 8;
 			const minLeft = anchorRect.right + inset - width;
 			const maxLeft = anchorRect.left - inset;
@@ -91,6 +100,15 @@ export class Popover extends FloatingPanel {
 		}
 
 		el.style.left = `${Math.max(margin, Math.min(targetLeft, win.innerWidth - width - margin))}px`;
-		el.style.top = `${bottom + 2}px`;
+		el.style.top = `${top}px`;
+
+		if (!this.dotEl) {
+			this.dotEl = this.anchor.ownerDocument.body.createDiv({
+				cls: "navilinks-popover-dot",
+				attr: { "aria-hidden": "true" },
+			});
+		}
+		this.dotEl.style.left = `${anchorRect.left + anchorRect.width / 2}px`;
+		this.dotEl.style.top = `${anchorRect.bottom + POPOVER_GAP / 2}px`;
 	}
 }

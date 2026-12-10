@@ -1,11 +1,12 @@
 import { build } from "esbuild";
 import { spawnSync } from "node:child_process";
-import { readdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const outdir = ".test-build";
 
 function findTests(dir) {
+	if (!existsSync(dir)) return [];
 	const found = [];
 	for (const name of readdirSync(dir)) {
 		const full = join(dir, name);
@@ -15,9 +16,9 @@ function findTests(dir) {
 	return found;
 }
 
-const entryPoints = findTests("src");
+const entryPoints = [...findTests("src"), ...findTests("strategies-evals/engine")];
 if (entryPoints.length === 0) {
-	console.error("No *.test.ts files found under src/");
+	console.error("No *.test.ts files found under src/ or strategies-evals/engine/");
 	process.exit(1);
 }
 
@@ -30,6 +31,8 @@ const obsidianStubPlugin = {
 		}));
 		pluginBuild.onLoad({ filter: /.*/, namespace: "obsidian-stub" }, () => ({
 			contents: `
+				export const Platform = { isPhone: false };
+				export class PluginSettingTab {}
 				export function getIconIds() { return []; }
 				export function setIcon(el, iconId) {
 					if (el && typeof el.setAttribute === "function") {

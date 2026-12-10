@@ -1,11 +1,11 @@
 import { Entry } from "../types";
 import { fileKindOf } from "./fileTypes";
 import { folderNotePath, noteName } from "./folderNote";
-import { PriorityRule, VaultView } from "./vaultAdapter";
+import { ParentRule, VaultView } from "./vaultAdapter";
 
 /** One rule per line: `#tag` is a tag rule, anything else a note or canvas name. Case-insensitive. */
-export function parsePriorityRules(lines: string[]): PriorityRule[] {
-	const rules: PriorityRule[] = [];
+export function parseParentRules(lines: string[]): ParentRule[] {
+	const rules: ParentRule[] = [];
 	for (const raw of lines) {
 		const line = raw.trim();
 		if (line.length === 0) continue;
@@ -28,7 +28,7 @@ function tagMatches(tag: string, rule: string): boolean {
  * rule. A Folder Note is checked by folder name and by its backing note's name
  * and tags; canvases match name rules; plain Folders and other files never match.
  */
-export function priorityRank(vault: VaultView, entry: Entry, rules: PriorityRule[]): number {
+export function parentRuleRank(vault: VaultView, entry: Entry, rules: ParentRule[]): number {
 	const none = rules.length;
 	if (none === 0 || entry.kind === "folder") return none;
 	if (entry.kind === "file" && fileKindOf(entry.path) !== "canvas") return none;

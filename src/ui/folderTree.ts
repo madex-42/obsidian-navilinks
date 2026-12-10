@@ -11,8 +11,17 @@ function updateExpander(expander: HTMLElement, isExpanded: boolean): void {
 	applyIcon(expander, isExpanded ? "chevronDown" : "chevronRight");
 }
 
-function renderUpwardButton(parent: HTMLElement, entry: Entry, onActivate: () => void): HTMLElement {
-	return renderItem(parent, {
+function renderUpwardHeader(
+	parent: HTMLElement,
+	entry: Entry,
+	onExpandUpward: () => void,
+	onExpandAll: () => void,
+): HTMLElement {
+	const header = parent.createDiv({
+		cls: "navilinks-upward-header",
+		attr: { role: "none" },
+	});
+	renderItem(header, {
 		icon: iconForEntry(entry),
 		label: entry.name,
 		className: "navilinks-item--upward",
@@ -24,8 +33,26 @@ function renderUpwardButton(parent: HTMLElement, entry: Entry, onActivate: () =>
 			});
 			applyIcon(indicator, "triangleUp");
 		},
-		onActivate,
+		onActivate: onExpandUpward,
 	});
+	const expandAllBtn = header.createDiv({
+		cls: "navilinks-upward-expand-all",
+		attr: {
+			role: "button",
+			tabindex: "0",
+			"aria-label": "Expand to vault root",
+			title: "Expand to vault root",
+		},
+	});
+	applyIcon(expandAllBtn, "listTree");
+	expandAllBtn.addEventListener("click", () => onExpandAll());
+	expandAllBtn.addEventListener("keydown", (evt) => {
+		if (evt.key === "Enter" || evt.key === " ") {
+			evt.preventDefault();
+			onExpandAll();
+		}
+	});
+	return header;
 }
 
 function collectExpandedFolderPaths(container: HTMLElement): string[] {
@@ -76,12 +103,17 @@ export function renderTreeEntry(
 		});
 	}
 
+	const isPlainFolder = opts.entry.kind === "folder";
+	const plainFolderTooltip = isPlainFolder ? `${opts.entry.name}\nOpen in Files` : undefined;
+
 	renderItem(row, {
 		icon: iconForEntry(opts.entry),
 		label: opts.entry.name,
+		tooltip: plainFolderTooltip,
+		remarkIcon: isPlainFolder ? "arrowRight" : undefined,
 		className: "navilinks-tree-body",
 		role: "treeitem",
-		attrs: { "data-path": opts.entry.path },
+		attrs: plainFolderTooltip ? { "data-path": opts.entry.path, title: plainFolderTooltip } : { "data-path": opts.entry.path },
 		isActive: opts.isActive,
 		onActivate: (evt) => opts.onActivate(opts.entry, evt),
 		onKeyDown:
@@ -121,6 +153,7 @@ export interface TreeRenderContext {
 	initialExpandedPaths?: ReadonlySet<string>;
 	activePath?: string | null;
 	borderedSubtrees?: boolean;
+	alwaysReserveGutter?: boolean;
 	onActivate: (entry: Entry, evt: MouseEvent | KeyboardEvent) => void;
 	onLayoutChange?: () => void;
 }
@@ -146,7 +179,7 @@ export function renderTreeList(
 	const hasFolders = entries.some((e) => e.kind === "folder" || e.kind === "folderNote");
 
 	if (depth === 0) {
-		container.toggleClass("navilinks-has-folders", hasFolders);
+		container.toggleClass("navilinks-has-folders", hasFolders || Boolean(ctx.alwaysReserveGutter));
 	}
 	if (entries.length === 0) {
 		renderEmptyTree(container, depth);
@@ -223,10 +256,11 @@ export interface TreeUpwardAdapter {
 	canExpand(folderPath: string): boolean;
 	folderEntry(folderPath: string): Entry;
 	expand(folderPath: string): { nextRoot: string; autoExpand: string[] };
+	expandAll(): { nextRoot: string; autoExpand: string[] };
 }
 
 export type TreePopoverSource =
-	| { kind: "folder"; folderPath: string; upward?: TreeUpwardAdapter; currentPath?: string }
+	| { kind: "folder"; folderPath: string; upward?: TreeUpwardAdapter }
 	| { kind: "entries"; entries: Entry[] };
 
 export interface TreePopoverOptions {
@@ -246,6 +280,20 @@ export interface TreePopoverOptions {
 export function renderTreePopover(container: HTMLElement, opts: TreePopoverOptions): void {
 	let viewRootPath = opts.source.kind === "folder" ? opts.source.folderPath : "";
 
+	const applyUpwardExpansion = (expansion: { nextRoot: string; autoExpand: string[] }) => {
+		const preserved = collectExpandedFolderPaths(container);
+		viewRootPath = expansion.nextRoot;
+		render(new Set([...preserved, ...expansion.autoExpand]));
+		opts.onLayoutChange?.();
+		const upwardBtn = container.querySelector<HTMLElement>(".navilinks-item--upward");
+		if (upwardBtn) {
+			upwardBtn.focus();
+		} else {
+			container.scrollTop = 0;
+			container.querySelector<HTMLElement>(".navilinks-tree-body")?.focus();
+		}
+	};
+
 	const render = (expandedPaths?: ReadonlySet<string>) => {
 		container.empty();
 		const ctx: TreeRenderContext = {
@@ -253,6 +301,7 @@ export function renderTreePopover(container: HTMLElement, opts: TreePopoverOptio
 			initialExpandedPaths: expandedPaths,
 			activePath: opts.activePath,
 			borderedSubtrees: opts.borderedSubtrees ?? false,
+			alwaysReserveGutter: opts.source.kind === "folder",
 			onActivate: opts.onActivate,
 			onLayoutChange: opts.onLayoutChange,
 		};
@@ -260,20 +309,12 @@ export function renderTreePopover(container: HTMLElement, opts: TreePopoverOptio
 		if (opts.source.kind === "folder") {
 			const { upward } = opts.source;
 			if (upward && upward.canExpand(viewRootPath)) {
-				renderUpwardButton(container, upward.folderEntry(viewRootPath), () => {
-					const preserved = collectExpandedFolderPaths(container);
-					const { nextRoot, autoExpand } = upward.expand(viewRootPath);
-					viewRootPath = nextRoot;
-					render(new Set([...preserved, ...autoExpand]));
-					opts.onLayoutChange?.();
-					const upwardBtn = container.querySelector<HTMLElement>(".navilinks-item--upward");
-					if (upwardBtn) {
-						upwardBtn.focus();
-					} else {
-						container.scrollTop = 0;
-						container.querySelector<HTMLElement>(".navilinks-tree-body")?.focus();
-					}
-				});
+				renderUpwardHeader(
+					container,
+					upward.folderEntry(viewRootPath),
+					() => applyUpwardExpansion(upward.expand(viewRootPath)),
+					() => applyUpwardExpansion(upward.expandAll()),
+				);
 				renderDivider(container);
 			}
 			renderFolderChildren(container, viewRootPath, 0, ctx);

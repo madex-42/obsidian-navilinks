@@ -2,13 +2,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FakeVault } from "./testing/fakeVault";
-import { buildChain, entriesFor } from "./backlinkChain";
+import { strategy as releasedStrategy } from "../parentChainStrategy/strategy";
 import { entryOfPath } from "./folderNote";
-import { createExcludeMatcher } from "./glob";
+import { createExcludeMatcher, ExcludeMatcher } from "./glob";
+import { eligibleTopicParentEntries } from "./linkCandidates";
+import { VaultView } from "./vaultAdapter";
 import { Entry } from "../types";
 
 const none = createExcludeMatcher([]);
 const names = (entries: Entry[]) => entries.map((e) => e.name);
+const entriesFor = (vault: VaultView, item: Entry, excluded: ExcludeMatcher, includeMedia = false) =>
+	releasedStrategy.rankCandidates(vault, item, excluded, includeMedia).map((c) => c.entry);
+const buildChain = (vault: VaultView, current: Entry, maxDepth: number, excluded: ExcludeMatcher, includeMedia = false) =>
+	releasedStrategy.buildChain(vault, current, maxDepth, excluded, includeMedia);
 
 test("two levels: backlinks of the current note, then of the selected one", () => {
 	const vault = new FakeVault(["A.md", "B.md", "C.md"], { "A.md": ["B.md"], "B.md": ["C.md"] });
@@ -43,12 +49,20 @@ test("a mutual loop at vault root shows the current note once and ends when no u
 });
 
 test("a mutual loop escapes via the next unselected entry and promotes it to the first row", () => {
-	const vault = new FakeVault(["FolderA/A.md", "B.md", "C.md", "D.md"], {
-		"B.md": ["FolderA/A.md"],
-		"C.md": ["FolderA/A.md"],
-		"FolderA/A.md": ["B.md"],
-		"D.md": ["C.md"],
-	});
+	const vault = new FakeVault(
+		["FolderA/A.md", "B.md", "C.md", "D.md"],
+		{
+			"B.md": ["FolderA/A.md"],
+			"C.md": ["FolderA/A.md"],
+			"FolderA/A.md": ["B.md"],
+			"D.md": ["C.md"],
+		},
+		[],
+		{
+			parentRules: ["#moc"],
+			tags: { "B.md": ["moc"] },
+		},
+	);
 	const chain = buildChain(vault, entryOfPath(vault, "FolderA/A.md"), 5, none);
 	assert.deepEqual(chain.map((s) => s.selected.name), ["B", "A", "C", "D"]);
 	assert.deepEqual(names(chain[2].list), ["C", "B", "FolderA"]);
@@ -93,16 +107,16 @@ test("a backlink that is a Folder Note sorts ahead of the plain holding folder",
 });
 
 test("the list shown on open leaves out the selected item", () => {
-	const vault = new FakeVault(["Planets/Mars.md", "Missions/Missions.md", "Other.md"], {
-		"Missions/Missions.md": ["Planets/Mars.md"],
-		"Other.md": ["Planets/Mars.md"],
+	const vault = new FakeVault(["Missions/Planets/Mars.md", "Missions/Missions.md", "Other.md"], {
+		"Missions/Missions.md": ["Missions/Planets/Mars.md"],
+		"Other.md": ["Missions/Planets/Mars.md"],
 	});
-	const [step] = buildChain(vault, entryOfPath(vault, "Planets/Mars.md"), 1, none);
+	const [step] = buildChain(vault, entryOfPath(vault, "Missions/Planets/Mars.md"), 1, none);
 	assert.equal(step.selected.name, "Missions");
 	assert.deepEqual(names(step.rest), ["Other", "Planets"]);
 });
 
-test("direct backlink note outranks non-linking priority holding Folder Note and selects it", () => {
+test("direct backlink note outranks non-linking marked-parent holding Folder Note and selects it", () => {
 	const vault = new FakeVault(
 		["Home/Home.md", "Home/Mars.md", "Alpha.md", "Ref1.md", "Ref2.md"],
 		{
@@ -111,7 +125,7 @@ test("direct backlink note outranks non-linking priority holding Folder Note and
 			"Ref2.md": ["Alpha.md"],
 		},
 		[],
-		{ priority: ["home"] },
+		{ parentRules: ["home"] },
 	);
 	const chain = buildChain(vault, entryOfPath(vault, "Home/Mars.md"), 2, none);
 	assert.deepEqual(chain.map((s) => s.selected.name), ["Alpha", "Ref1"]);
@@ -137,4 +151,103 @@ test("backlinks are unique and a self link is ignored", () => {
 	const vault = new FakeVault(["A.md", "B.md"], { "A.md": ["B.md", "B.md", "A.md"] });
 	assert.deepEqual(names(entriesFor(vault, entryOfPath(vault, "B.md"), none)), ["A"]);
 	assert.deepEqual(entriesFor(vault, entryOfPath(vault, "A.md"), none), []);
+});
+
+test("chain walks upward through one-way explicit parent properties", () => {
+	const vault = new FakeVault(
+		["Root.md", "Area.md", "Project.md", "Task.md"],
+		{},
+		[],
+		{
+			parentProperties: {
+				"Task.md": [{ property: "up", path: "Project.md" }],
+				"Project.md": [{ property: "parent", path: "Area.md" }],
+				"Area.md": [{ property: "parent", path: "Root.md" }],
+			},
+		},
+	);
+	const chain = buildChain(vault, entryOfPath(vault, "Task.md"), 4, none);
+	assert.deepEqual(
+		chain.map((s) => s.selected.name),
+		["Project", "Area", "Root"],
+	);
+});
+
+test("chain walks through one-way explicit parent into normal backlink grandparent", () => {
+	const vault = new FakeVault(
+		["Home.md", "Topic.md", "Leaf.md"],
+		{ "Home.md": ["Topic.md"] },
+		[],
+		{
+			parentProperties: {
+				"Leaf.md": [{ property: "parent", path: "Topic.md" }],
+			},
+		},
+	);
+	const chain = buildChain(vault, entryOfPath(vault, "Leaf.md"), 3, none);
+	assert.deepEqual(
+		chain.map((s) => s.selected.name),
+		["Topic", "Home"],
+	);
+});
+
+test("excluded and self explicit parent targets are ignored", () => {
+	const vault = new FakeVault(
+		["Archive/Hidden.md", "Leaf.md", "Other.md"],
+		{ "Other.md": ["Leaf.md"] },
+		[],
+		{
+			parentProperties: {
+				"Leaf.md": [
+					{ property: "parent", path: "Leaf.md" },
+					{ property: "parent", path: "Archive/Hidden.md" },
+				],
+			},
+		},
+	);
+	const list = entriesFor(vault, entryOfPath(vault, "Leaf.md"), createExcludeMatcher(["Archive/**"]));
+	assert.deepEqual(names(list), ["Other"]);
+});
+
+test("eligibleTopicParentEntries filters self-links, excluded paths, media, and duplicates in declaration order", () => {
+	const vault = new FakeVault(
+		["Leaf.md", "Archive/Hidden.md", "Photo.png", "Topics/First.md", "Topics/Second.md"],
+		{},
+		[],
+		{
+			topicProperties: {
+				"Leaf.md": [
+					{ property: "topics", path: "Leaf.md" },
+					{ property: "topics", path: "Archive/Hidden.md" },
+					{ property: "topics", path: "Photo.png" },
+					{ property: "topics", path: "Topics/First.md" },
+					{ property: "categories", path: "Topics/First.md" },
+					{ property: "categories", path: "Topics/Second.md" },
+				],
+			},
+		},
+	);
+	const withoutMedia = eligibleTopicParentEntries(
+		vault,
+		entryOfPath(vault, "Leaf.md"),
+		createExcludeMatcher(["Archive/**"]),
+		false,
+	);
+	assert.deepEqual(
+		withoutMedia.map((item) => ({ name: item.entry.name, property: item.property, order: item.order })),
+		[
+			{ name: "First", property: "topics", order: 0 },
+			{ name: "Second", property: "categories", order: 1 },
+		],
+	);
+	const withMedia = eligibleTopicParentEntries(
+		vault,
+		entryOfPath(vault, "Leaf.md"),
+		createExcludeMatcher(["Archive/**"]),
+		true,
+	);
+	assert.deepEqual(
+		withMedia.map((item) => item.entry.name),
+		["Photo", "First", "Second"],
+	);
 });

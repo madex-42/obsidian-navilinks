@@ -7,6 +7,7 @@ export default defineConfig([
 		"node_modules",
 		"main.js",
 		"obsidian-vault",
+		"strategies-evals",
 		"esbuild.config.mjs",
 		"stylelint.config.mjs",
 		"version-bump.mjs",

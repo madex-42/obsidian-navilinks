@@ -2,19 +2,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FakeVault } from "./testing/fakeVault";
+import { strategy as releasedStrategy } from "../parentChainStrategy/strategy";
 import { listFolderEntries, siblingsOf } from "./siblings";
 import { entryOfPath, isBacklinkListedFile } from "./folderNote";
-import { entriesFor } from "./backlinkChain";
 import { isBacklinkFileKind } from "./fileTypes";
-import { createExcludeMatcher } from "./glob";
+import { createExcludeMatcher, ExcludeMatcher } from "./glob";
+import { VaultView } from "./vaultAdapter";
+import { Entry } from "../types";
 
 const none = createExcludeMatcher([]);
+const entriesFor = (vault: VaultView, item: Entry, excluded: ExcludeMatcher, includeMedia = false) =>
+	releasedStrategy.rankCandidates(vault, item, excluded, includeMedia).map((c) => c.entry);
 
 const vault = new FakeVault(
 	["Docs/Zed.md", "Docs/Board.canvas", "Docs/pic.png", "Docs/data.json", "Docs/Table.base", "A.md"],
 	{ "A.md": ["Docs/pic.png"] },
-	[],
-	{ priority: ["pic.png"] },
 );
 
 test("files Obsidian opens are listed after notes; other types are not", () => {
@@ -72,10 +74,6 @@ test("media and document backlink sources are hidden by default and shown when i
 		entriesFor(mediaVault, zed, none, true).map((e) => e.name),
 		["Board", "pic", "spec", "Table", "Docs"],
 	);
-});
-
-test("priority rules do not apply to files", () => {
-	assert.equal(listFolderEntries(vault, "Docs", none)[0].name, "Zed");
 });
 
 test("isBacklinkFileKind and isBacklinkListedFile allow only canvas and base among non-note files", () => {

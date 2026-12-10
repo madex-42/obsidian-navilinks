@@ -33,7 +33,7 @@ export function entryKey(entry: Entry): string {
  * case-insensitively.
  */
 export function folderNotePath(vault: VaultView, folderPath: string): string | null {
-	if (folderPath === ROOT) return null;
+	if (folderPath === ROOT || vault.allowFolderNotes?.() === false) return null;
 	const notes = vault.children(folderPath).filter((child) => vault.isNote(child));
 	if (notes.length === 0) return null;
 
@@ -120,6 +120,6 @@ export function isEntryExcluded(vault: VaultView, entry: Entry, excluded: Exclud
  */
 export function holdingFolder(vault: VaultView, entry: Entry): Entry | null {
 	const parent = parentPath(entry.path);
-	if (parent === ROOT) return null;
+	if (parent === ROOT || !vault.isFolder(parent)) return null;
 	return folderEntry(vault, parent);
 }

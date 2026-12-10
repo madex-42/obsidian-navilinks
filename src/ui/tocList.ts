@@ -1,4 +1,4 @@
-import type { NoteHeading } from "../obsidian/noteReader";
+import type { NoteHeading } from "../model/noteReader";
 import { IconKey } from "./icons";
 import { renderInfo, renderItem } from "./entryList";
 import { computeTocLayout, type TocRowLayout } from "./tocLayout";
@@ -16,15 +16,23 @@ function renderIndentGuides(item: HTMLElement, layout: TocRowLayout): void {
 	}
 }
 
+export interface RenderTocOptions {
+	colorfulHeadings?: boolean;
+}
+
 /** Fully expanded, indented list of all headings; each carries an H1..H6 marker. */
 export function renderToc(
 	parent: HTMLElement,
 	headings: NoteHeading[],
 	onSelect: (heading: NoteHeading) => void,
+	options?: RenderTocOptions,
 ): void {
 	if (headings.length === 0) {
 		renderInfo(parent, "no heading");
 		return;
+	}
+	if (options?.colorfulHeadings) {
+		parent.addClass("navilinks-toc--colorful");
 	}
 	const layouts = computeTocLayout(headings.map((h) => h.level));
 	headings.forEach((heading, index) => {
@@ -32,7 +40,7 @@ export function renderToc(
 		renderItem(parent, {
 			icon: `h${layout.level}` as IconKey,
 			label: heading.heading,
-			className: "navilinks-item--toc",
+			className: `navilinks-item--toc navilinks-item--h${layout.level}`,
 			leading: (item) => renderIndentGuides(item, layout),
 			onActivate: () => onSelect(heading),
 		});

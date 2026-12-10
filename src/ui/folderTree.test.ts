@@ -327,6 +327,7 @@ test("upward expansion preserves expanded folders and focuses first entry at vau
 				}
 				return { nextRoot: "", autoExpand: ["Missions", "Missions/Apollo"] };
 			},
+			expandAll: () => ({ nextRoot: "", autoExpand: ["Missions", "Missions/Apollo"] }),
 		};
 
 		renderTreePopover(host.el, {
@@ -335,7 +336,6 @@ test("upward expansion preserves expanded folders and focuses first entry at vau
 				kind: "folder",
 				folderPath: "Missions/Apollo",
 				upward,
-				currentPath: NOTE_APOLLO_11.path,
 			},
 			activePath: NOTE_APOLLO_11.path,
 			onActivate: () => {},
@@ -372,6 +372,198 @@ test("upward expansion preserves expanded folders and focuses first entry at vau
 		assert.notEqual(host.getFocused(), apollo11Body);
 		// Deeply nested expanded folder still preserved.
 		assert.ok(host.container.querySelector('.navilinks-tree-body[data-path="Missions/Apollo/Sub/Deep.md"]'));
+	} finally {
+		host.cleanup();
+	}
+});
+
+test("expand-all-upward jumps straight to vault root from multi-level and 1-level depth", () => {
+	const host = createTestHost();
+	try {
+		const folderAlpha: Entry = { kind: "folder", path: "Alpha", name: "Alpha" };
+		const folderSub: Entry = { kind: "folder", path: "Missions/Apollo/Sub", name: "Sub" };
+		const noteSub: Entry = { kind: "note", path: "Missions/Apollo/Sub/Deep.md", name: "Deep" };
+
+		const { loadChildren } = childrenMap({
+			"": [folderAlpha, FOLDER_MISSIONS, NOTE_SPACE_RACE],
+			Missions: [FOLDER_APOLLO, FOLDER_ARTEMIS],
+			"Missions/Apollo": [folderSub, NOTE_APOLLO_11],
+			"Missions/Apollo/Sub": [noteSub],
+		});
+
+		const upward: TreeUpwardAdapter = {
+			canExpand: (folderPath) => folderPath.length > 0,
+			folderEntry: (folderPath) =>
+				folderPath === "Missions/Apollo" ? FOLDER_APOLLO : FOLDER_MISSIONS,
+			expand: (folderPath) => {
+				if (folderPath === "Missions/Apollo") {
+					return { nextRoot: "Missions", autoExpand: ["Missions/Apollo"] };
+				}
+				return { nextRoot: "", autoExpand: ["Missions", "Missions/Apollo"] };
+			},
+			expandAll: () => ({ nextRoot: "", autoExpand: ["Missions", "Missions/Apollo"] }),
+		};
+
+		// Multi-level depth: Missions/Apollo -> vault root in one click.
+		renderTreePopover(host.el, {
+			loadChildren,
+			source: { kind: "folder", folderPath: "Missions/Apollo", upward },
+			activePath: NOTE_APOLLO_11.path,
+			onActivate: () => {},
+		});
+
+		const subBranch = host.container.querySelector('.navilinks-tree-branch[data-folder-path="Missions/Apollo/Sub"]');
+		assert.ok(subBranch);
+		subBranch.querySelector(".navilinks-item-expander")?.dispatch("click");
+
+		const expandAllBtn = host.container.querySelector(".navilinks-upward-expand-all");
+		assert.ok(expandAllBtn);
+		host.container.scrollTop = 90;
+		expandAllBtn.dispatch("click");
+
+		assert.equal(host.container.querySelector(".navilinks-upward-header"), null);
+		assert.equal(host.container.querySelector(".navilinks-divider"), null);
+		assert.equal(host.container.scrollTop, 0);
+		const alphaBody = host.container.querySelector('.navilinks-tree-body[data-path="Alpha"]');
+		assert.ok(alphaBody);
+		assert.equal(host.getFocused(), alphaBody);
+		assert.ok(host.container.querySelector('.navilinks-tree-body[data-path="Missions/Apollo/Sub/Deep.md"]'));
+
+		// 1-level below root: both buttons are shown and Enter activates expand-all-upward.
+		const singleUpward: TreeUpwardAdapter = {
+			canExpand: (folderPath) => folderPath.length > 0,
+			folderEntry: () => FOLDER_MISSIONS,
+			expand: () => ({ nextRoot: "", autoExpand: ["Missions"] }),
+			expandAll: () => ({ nextRoot: "", autoExpand: ["Missions"] }),
+		};
+		renderTreePopover(host.el, {
+			loadChildren,
+			source: { kind: "folder", folderPath: "Missions", upward: singleUpward },
+			activePath: FOLDER_APOLLO.path,
+			onActivate: () => {},
+		});
+
+		assert.ok(host.container.querySelector(".navilinks-item--upward"));
+		const singleExpandAll = host.container.querySelector(".navilinks-upward-expand-all");
+		assert.ok(singleExpandAll);
+		let prevented = false;
+		singleExpandAll.dispatch("keydown", {
+			key: "Enter",
+			preventDefault: () => {
+				prevented = true;
+			},
+		});
+		assert.equal(prevented, true);
+		assert.equal(host.container.querySelector(".navilinks-upward-header"), null);
+		assert.ok(host.container.querySelector('.navilinks-tree-body[data-path="Missions/Apollo"]'));
+	} finally {
+		host.cleanup();
+	}
+});
+
+test("note-only siblings folder tree preserves leading gutter while entries list omits it", () => {
+	const host = createTestHost();
+	try {
+		const noteA: Entry = { kind: "note", path: "Notes/A.md", name: "A" };
+		const noteB: Entry = { kind: "note", path: "Notes/B.md", name: "B" };
+		const { loadChildren } = childrenMap({
+			Notes: [noteA, noteB],
+		});
+
+		renderTreePopover(host.el, {
+			loadChildren,
+			source: { kind: "folder", folderPath: "Notes" },
+			activePath: noteA.path,
+			onActivate: () => {},
+		});
+		assert.equal(host.container.classes.has("navilinks-has-folders"), true);
+
+		renderTreePopover(host.el, {
+			loadChildren,
+			source: { kind: "entries", entries: [noteA, noteB] },
+			activePath: noteA.path,
+			onActivate: () => {},
+		});
+		assert.equal(host.container.classes.has("navilinks-has-folders"), false);
+	} finally {
+		host.cleanup();
+	}
+});
+
+test("plain folders show trailing right-arrow remark and Open in Files tooltip while folder notes and upward header omit them", () => {
+	const host = createTestHost();
+	try {
+		const nestedFolder: Entry = { kind: "folder", path: "Missions/Apollo/Sub", name: "Sub" };
+		const { loadChildren } = childrenMap({
+			"Missions/Apollo": [nestedFolder, NOTE_APOLLO_11],
+			"Missions/Apollo/Sub": [],
+		});
+
+		const upward: TreeUpwardAdapter = {
+			canExpand: (folderPath) => folderPath.length > 0,
+			folderEntry: () => FOLDER_APOLLO,
+			expand: () => ({ nextRoot: "Missions", autoExpand: ["Missions/Apollo"] }),
+			expandAll: () => ({ nextRoot: "", autoExpand: ["Missions", "Missions/Apollo"] }),
+		};
+
+		// Siblings view with plain Folder upward header and nested plain Folder child.
+		renderTreePopover(host.el, {
+			loadChildren,
+			source: { kind: "folder", folderPath: "Missions/Apollo", upward },
+			activePath: NOTE_APOLLO_11.path,
+			onActivate: () => {},
+		});
+
+		const upwardBtn = host.container.querySelector(".navilinks-item--upward");
+		assert.ok(upwardBtn);
+		assert.equal(upwardBtn.querySelector(".navilinks-item-remark"), null);
+		assert.equal(upwardBtn.getAttribute("title"), null);
+		assert.equal(upwardBtn.querySelector(".navilinks-item-label")?.getAttribute("title"), FOLDER_APOLLO.name);
+
+		const subBody = host.container.querySelector('.navilinks-tree-body[data-path="Missions/Apollo/Sub"]');
+		assert.ok(subBody);
+		const subLabel = subBody.querySelector(".navilinks-item-label");
+		const subRemark = subBody.querySelector(".navilinks-item-remark");
+		assert.ok(subLabel && subRemark);
+		assert.equal(subBody.getAttribute("title"), "Sub\nOpen in Files");
+		assert.equal(subLabel.getAttribute("title"), "Sub\nOpen in Files");
+		assert.equal(subRemark.getAttribute("aria-hidden"), "true");
+		assert.equal(subRemark.getAttribute("data-icon"), "arrow-right");
+		assert.equal(subBody.children.indexOf(subRemark), subBody.children.indexOf(subLabel) + 1);
+
+		const noteBody = host.container.querySelector('.navilinks-tree-body[data-path="Missions/Apollo/Apollo 11.md"]');
+		assert.ok(noteBody);
+		assert.equal(noteBody.querySelector(".navilinks-item-remark"), null);
+		assert.equal(noteBody.getAttribute("title"), null);
+
+		// Entries list with top-level plain Folder, Folder Note, and nested plain Folder.
+		renderTreePopover(host.el, {
+			loadChildren: (path) => (path === "Missions" ? [FOLDER_APOLLO] : []),
+			source: { kind: "entries", entries: [FOLDER_APOLLO, FOLDER_MISSIONS, NOTE_SPACE_RACE] },
+			onActivate: () => {},
+		});
+
+		const topApolloBody = host.container.querySelector('.navilinks-tree-body[data-path="Missions/Apollo"]');
+		assert.ok(topApolloBody);
+		const topApolloRemark = topApolloBody.querySelector(".navilinks-item-remark");
+		assert.ok(topApolloRemark);
+		assert.equal(topApolloRemark.getAttribute("data-icon"), "arrow-right");
+		assert.equal(topApolloBody.getAttribute("title"), "Apollo\nOpen in Files");
+
+		const missionsBranch = host.container.querySelector('.navilinks-tree-branch[data-folder-path="Missions"]');
+		assert.ok(missionsBranch);
+		const missionsBody = missionsBranch.querySelector(".navilinks-tree-body");
+		assert.ok(missionsBody);
+		assert.equal(missionsBody.querySelector(".navilinks-item-remark"), null);
+		assert.equal(missionsBody.getAttribute("title"), null);
+		assert.equal(missionsBody.querySelector(".navilinks-item-label")?.getAttribute("title"), "Missions");
+
+		// Expanding Folder Note reveals nested plain Folder with its own arrow-right remark.
+		missionsBranch.querySelector(".navilinks-item-expander")?.dispatch("click");
+		const nestedApolloBody = missionsBranch.querySelector('.navilinks-tree-body[data-path="Missions/Apollo"]');
+		assert.ok(nestedApolloBody);
+		assert.equal(nestedApolloBody.querySelector(".navilinks-item-remark")?.getAttribute("data-icon"), "arrow-right");
+		assert.equal(nestedApolloBody.getAttribute("title"), "Apollo\nOpen in Files");
 	} finally {
 		host.cleanup();
 	}
