@@ -37,6 +37,7 @@ export function renderLabelButton(
 		className: string;
 		inactive?: boolean;
 		withChevron?: boolean;
+		trailingArrow?: { inactive: boolean };
 	},
 ): HTMLElement {
 	const button = parent.createEl("button", {
@@ -48,6 +49,13 @@ export function renderLabelButton(
 	if (opts.withChevron) {
 		const chevron = button.createSpan({ cls: "navilinks-label-chevron", attr: { "aria-hidden": "true" } });
 		applyIcon(chevron, "chevronsUpDown");
+	}
+	if (opts.trailingArrow) {
+		const arrow = button.createSpan({
+			cls: opts.trailingArrow.inactive ? "navilinks-label-arrow is-inactive" : "navilinks-label-arrow",
+			attr: { "aria-hidden": "true" },
+		});
+		applyIcon(arrow, "triangleLeft");
 	}
 	if (opts.inactive) {
 		button.addClass("is-inactive");

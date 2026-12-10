@@ -8,6 +8,8 @@ export interface ListItemOptions {
 	tooltip?: string;
 	/** Small faint note after the label. */
 	remark?: string;
+	/** Small faint icon after the label. */
+	remarkIcon?: IconKey;
 	className?: string;
 	role?: "menuitem" | "treeitem";
 	attrs?: Record<string, string>;
@@ -46,7 +48,12 @@ export function renderItem(parent: HTMLElement, opts: ListItemOptions): HTMLElem
 		if (opts.icon) applyIcon(iconEl, opts.icon);
 	}
 	item.createSpan({ cls: "navilinks-item-label", text: opts.label, attr: { title: opts.tooltip ?? opts.label } });
-	if (opts.remark) item.createSpan({ cls: "navilinks-item-remark", text: opts.remark });
+	if (opts.remark) {
+		item.createSpan({ cls: "navilinks-item-remark", text: opts.remark });
+	} else if (opts.remarkIcon) {
+		const remarkEl = item.createSpan({ cls: "navilinks-item-remark", attr: { "aria-hidden": "true" } });
+		applyIcon(remarkEl, opts.remarkIcon);
+	}
 	opts.trailing?.(item);
 
 	const { onActivate, onKeyDown } = opts;

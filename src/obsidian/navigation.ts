@@ -1,4 +1,5 @@
 import { App, FileView, Keymap, MarkdownView, TAbstractFile, TFile, UserEvent } from "obsidian";
+import type { BarNavigation } from "../host";
 import { noteOfEntry } from "../model/folderNote";
 import { OutgoingLink } from "../model/outgoing";
 import { VaultView } from "../model/vaultAdapter";
@@ -17,6 +18,15 @@ export class VaultNavigation {
 		private readonly app: App,
 		private readonly vault: VaultView,
 	) {}
+
+	forView(view: FileView): BarNavigation {
+		return {
+			activateEntry: (entry, evt) => this.activateEntry(entry, view, evt),
+			revealFolder: (path) => this.revealFolder(path),
+			scrollToHeading: (line) => this.scrollToHeading(view, line),
+			activateLink: (link, evt) => this.activateLink(link, view, evt),
+		};
+	}
 
 	async openNote(path: string, view: FileView, evt?: UserEvent | null): Promise<void> {
 		const file = this.app.vault.getAbstractFileByPath(path);

@@ -20,12 +20,22 @@ export interface NaviLinksSettings {
 	maxBacklinkDepth: number;
 	excludedPaths: string[];
 	folderNoteNames: string[];
-	/** Priority rules, one per entry: `#tag` or a note name. */
-	priorityNotes: string[];
+	/** Frontmatter property names whose linked notes are treated as explicit direct parents. */
+	parentProperties: string[];
+	/** Frontmatter property names whose linked notes are treated as virtual topic/hub parents. */
+	topicProperties: string[];
+	/** Marked parent rules, one per entry: `#tag` or a note/canvas name. */
+	parentNotes: string[];
+	/** Whether clicking a selected backlink opens its selector instead of opening the note directly. */
+	backlinkClickOpensSelector: boolean;
 	/** Whether external (web) links are read from the note text and listed. */
 	includeExternalLinks: boolean;
 	/** Whether media and document files are shown in backlinks dropdowns. */
 	includeMediaInBacklinks: boolean;
+	/** Whether TOC heading labels use the active theme's heading colors (--h1-color..--h6-color). */
+	colorfulTocHeadings: boolean;
+	/** Optional internal-only parent-chain strategy ID; ignored in public builds. */
+	parentChainStrategy?: string;
 }
 
 export const MIN_BACKLINK_DEPTH = 1;
@@ -37,7 +47,11 @@ export const DEFAULT_SETTINGS: NaviLinksSettings = {
 	maxBacklinkDepth: 2,
 	excludedPaths: [],
 	folderNoteNames: ["index"],
-	priorityNotes: [],
+	parentProperties: ["parent", "parents", "up"],
+	topicProperties: [],
+	parentNotes: ["#moc"],
+	backlinkClickOpensSelector: false,
 	includeExternalLinks: true,
 	includeMediaInBacklinks: false,
+	colorfulTocHeadings: true,
 };

@@ -1,10 +1,22 @@
 /** Path of the vault root, as Obsidian reports it. */
 export const ROOT = "/";
 
-/** A priority rule: entries matching it are sorted above all others. Values are lowercase; tags have no `#`. */
-export interface PriorityRule {
+/** A marked-parent (hub) rule: values are lowercase; tags have no `#`. */
+export interface ParentRule {
 	type: "name" | "tag";
 	value: string;
+}
+
+/** One resolved explicit parent reference declared in a note's frontmatter property. */
+export interface ExplicitParentRef {
+	property: string;
+	path: string;
+}
+
+/** One parent-to-child link nesting observed in a note's indented list items. */
+export interface ListNestedLinkPair {
+	parent: string;
+	child: string;
 }
 
 /**
@@ -21,10 +33,20 @@ export interface VaultView {
 	children(folderPath: string): string[];
 	/** Paths of the notes that link to the given note (unique, no self link). */
 	backlinks(notePath: string): string[];
+	/** Paths of resolved openable targets linked from the given note (unique, no self link). */
+	outgoingLinks(notePath: string): string[];
+	/** Resolved explicit parent targets from configured frontmatter properties, in declaration order. */
+	parentPropertyTargets(notePath: string): ExplicitParentRef[];
+	/** Resolved topic/hub parent targets from configured frontmatter properties, in declaration order. */
+	topicPropertyTargets?(notePath: string): ExplicitParentRef[];
 	/** Configured Folder Note names besides the folder's own name (without `.md`). */
 	folderNoteNames(): string[];
-	/** Priority rules in configured order. */
-	priorityRules(): PriorityRule[];
+	/** Marked parent rules in configured order. */
+	parentRules(): ParentRule[];
 	/** Tags of a note, lowercase and without `#`. */
 	tagsOf(notePath: string): string[];
+	/** Whether Folder Note pairing is enabled (defaults to true when omitted). */
+	allowFolderNotes?(): boolean;
+	/** Direct parent->child link pairs inferred from nested list items inside a note. */
+	listNestedLinks?(notePath: string): ListNestedLinkPair[];
 }

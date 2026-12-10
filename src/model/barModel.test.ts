@@ -6,63 +6,63 @@ import { createUpwardNavigation, resolveBarModel } from "./barModel";
 import { createExcludeMatcher } from "./glob";
 import { FakeVault } from "./testing/fakeVault";
 
-test("resolveBarModel returns null when disabled, excluded, or unsupported", async () => {
+test("resolveBarModel returns null when disabled, excluded, or unsupported", () => {
 	const vault = new FakeVault(["Notes/a.md", "Archive/b.md", "file.unknown"]);
 	const excluded = createExcludeMatcher(["Archive/**"]);
 	let loaded = false;
-	const loadOutgoingLinks = async () => {
+	const internalOutgoingLinks = () => {
 		loaded = true;
 		return [];
 	};
 
 	assert.equal(
-		await resolveBarModel({
+		resolveBarModel({
 			file: { path: "Notes/a.md", extension: "md" },
 			isPhone: false,
 			settings: { ...DEFAULT_SETTINGS, barMode: "off" },
 			vault,
 			excluded,
 			extraBacklinkSteps: 0,
-			loadOutgoingLinks,
+			internalOutgoingLinks,
 		}),
 		null,
 	);
 
 	assert.equal(
-		await resolveBarModel({
+		resolveBarModel({
 			file: { path: "Notes/a.md", extension: "md" },
 			isPhone: true,
 			settings: { ...DEFAULT_SETTINGS, mobileBarEnabled: false },
 			vault,
 			excluded,
 			extraBacklinkSteps: 0,
-			loadOutgoingLinks,
+			internalOutgoingLinks,
 		}),
 		null,
 	);
 
 	assert.equal(
-		await resolveBarModel({
+		resolveBarModel({
 			file: { path: "Archive/b.md", extension: "md" },
 			isPhone: false,
 			settings: DEFAULT_SETTINGS,
 			vault,
 			excluded,
 			extraBacklinkSteps: 0,
-			loadOutgoingLinks,
+			internalOutgoingLinks,
 		}),
 		null,
 	);
 
 	assert.equal(
-		await resolveBarModel({
+		resolveBarModel({
 			file: { path: "file.unknown", extension: "unknown" },
 			isPhone: false,
 			settings: DEFAULT_SETTINGS,
 			vault,
 			excluded,
 			extraBacklinkSteps: 0,
-			loadOutgoingLinks,
+			internalOutgoingLinks,
 		}),
 		null,
 	);
@@ -70,21 +70,21 @@ test("resolveBarModel returns null when disabled, excluded, or unsupported", asy
 	assert.equal(loaded, false);
 });
 
-test("resolveBarModel computes mountMode, backlink lookahead, and skips outgoing links for files", async () => {
+test("resolveBarModel computes mountMode, backlink lookahead, and skips outgoing links for files", () => {
 	const vault = new FakeVault(
 		["a.md", "b.md", "c.md", "d.md", "img.png"],
 		{ "a.md": ["b.md"], "b.md": ["c.md"], "c.md": ["d.md"] },
 	);
 	const excluded = () => false;
 
-	const desktop = await resolveBarModel({
+	const desktop = resolveBarModel({
 		file: { path: "d.md", extension: "md" },
 		isPhone: false,
 		settings: { ...DEFAULT_SETTINGS, barMode: "add", maxBacklinkDepth: 2 },
 		vault,
 		excluded,
 		extraBacklinkSteps: 0,
-		loadOutgoingLinks: async () => [{ kind: "note", link: "x", label: "x", line: 0 }],
+		internalOutgoingLinks: () => [{ kind: "note", link: "x", label: "x", line: 0 }],
 	});
 
 	assert.ok(desktop);
@@ -93,14 +93,14 @@ test("resolveBarModel computes mountMode, backlink lookahead, and skips outgoing
 	assert.equal(desktop.hasEarlierBacklinks, true);
 	assert.equal(desktop.links.length, 1);
 
-	const expanded = await resolveBarModel({
+	const expanded = resolveBarModel({
 		file: { path: "d.md", extension: "md" },
 		isPhone: true,
 		settings: { ...DEFAULT_SETTINGS, maxBacklinkDepth: 2 },
 		vault,
 		excluded,
 		extraBacklinkSteps: 1,
-		loadOutgoingLinks: async () => [],
+		internalOutgoingLinks: () => [],
 	});
 
 	assert.ok(expanded);
@@ -109,14 +109,14 @@ test("resolveBarModel computes mountMode, backlink lookahead, and skips outgoing
 	assert.equal(expanded.hasEarlierBacklinks, false);
 
 	let fileLinksCalled = false;
-	const imageModel = await resolveBarModel({
+	const imageModel = resolveBarModel({
 		file: { path: "img.png", extension: "png" },
 		isPhone: false,
 		settings: DEFAULT_SETTINGS,
 		vault,
 		excluded,
 		extraBacklinkSteps: 0,
-		loadOutgoingLinks: async () => {
+		internalOutgoingLinks: () => {
 			fileLinksCalled = true;
 			return [];
 		},
@@ -136,6 +136,22 @@ test("createUpwardNavigation expands to parent and auto-expands ancestors other 
 		autoExpand: ["A/B/C", "A", "/"],
 	});
 	assert.equal(upward.canExpand("/"), false);
+});
+
+test("createUpwardNavigation expandAll jumps directly to vault root with all ancestors", () => {
+	const multiLevelVault = new FakeVault(["A/B/C/note.md"]);
+	const multiUpward = createUpwardNavigation(multiLevelVault, "A/B/C/note.md");
+	assert.deepEqual(multiUpward.expandAll(), {
+		nextRoot: "/",
+		autoExpand: ["A/B/C", "A/B", "A"],
+	});
+
+	const singleLevelVault = new FakeVault(["Missions/Curiosity.md"]);
+	const singleUpward = createUpwardNavigation(singleLevelVault, "Missions/Curiosity.md");
+	assert.deepEqual(singleUpward.expandAll(), {
+		nextRoot: "/",
+		autoExpand: ["Missions"],
+	});
 });
 
 test("createUpwardNavigation resolves viewed folderEntry for plain folders and Folder Notes", () => {
@@ -169,18 +185,18 @@ test("createUpwardNavigation resolves viewed folderEntry for plain folders and F
 	});
 });
 
-test("resolveBarModel sets hasEarlierBacklinks accurately for cyclic links", async () => {
+test("resolveBarModel sets hasEarlierBacklinks accurately for cyclic links", () => {
 	const excluded = () => false;
 
 	const vaultRootLoop = new FakeVault(["A.md", "B.md"], { "A.md": ["B.md"], "B.md": ["A.md"] });
-	const rootModel = await resolveBarModel({
+	const rootModel = resolveBarModel({
 		file: { path: "A.md", extension: "md" },
 		isPhone: false,
 		settings: { ...DEFAULT_SETTINGS, maxBacklinkDepth: 2 },
 		vault: vaultRootLoop,
 		excluded,
 		extraBacklinkSteps: 0,
-		loadOutgoingLinks: async () => [],
+		internalOutgoingLinks: () => [],
 	});
 	assert.ok(rootModel);
 	assert.deepEqual(rootModel.chain.map((s) => s.selected.name), ["B", "A"]);
@@ -190,14 +206,14 @@ test("resolveBarModel sets hasEarlierBacklinks accurately for cyclic links", asy
 		"FolderA/A.md": ["B.md"],
 		"B.md": ["FolderA/A.md"],
 	});
-	const folderModel = await resolveBarModel({
+	const folderModel = resolveBarModel({
 		file: { path: "FolderA/A.md", extension: "md" },
 		isPhone: false,
 		settings: { ...DEFAULT_SETTINGS, maxBacklinkDepth: 2 },
 		vault: folderLoop,
 		excluded,
 		extraBacklinkSteps: 0,
-		loadOutgoingLinks: async () => [],
+		internalOutgoingLinks: () => [],
 	});
 	assert.ok(folderModel);
 	assert.deepEqual(folderModel.chain.map((s) => s.selected.name), ["B", "A"]);

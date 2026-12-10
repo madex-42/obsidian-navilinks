@@ -61,6 +61,11 @@ export class BarMount {
 		return { el: this.el, modeChanged };
 	}
 
+	/** Clears bar contents in place while preserving the mounted header container and `.navilinks-replaced`. */
+	clear(): void {
+		this.el?.empty();
+	}
+
 	teardown(onDetach: () => void): void {
 		onDetach();
 		this.el?.remove();

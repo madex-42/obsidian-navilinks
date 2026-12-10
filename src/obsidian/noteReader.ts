@@ -2,19 +2,9 @@ import { App, TFile } from "obsidian";
 import { extractExternalLinks, mergeByLine } from "../model/externalLinks";
 import { isBackingNote } from "../model/folderNote";
 import { ExcludeMatcher } from "../model/glob";
+import type { NoteHeading, NoteReader } from "../model/noteReader";
 import { buildOutgoing, headingExists, OutgoingLink, RawLink, stripEmbedSize } from "../model/outgoing";
 import { VaultView } from "../model/vaultAdapter";
-
-export interface NoteHeading {
-	heading: string;
-	level: number;
-	line: number;
-}
-
-export interface NoteReader {
-	headings(file: TFile): NoteHeading[];
-	outgoingLinks(file: TFile, includeExternal: boolean, excluded: ExcludeMatcher): Promise<OutgoingLink[]>;
-}
 
 /** Reads headings and outgoing links for a note via Obsidian's MetadataCache and Vault. */
 export class ObsidianNoteReader implements NoteReader {
@@ -23,7 +13,9 @@ export class ObsidianNoteReader implements NoteReader {
 		private readonly vault: VaultView,
 	) {}
 
-	headings(file: TFile): NoteHeading[] {
+	headings(notePath: string): NoteHeading[] {
+		const file = this.getFile(notePath);
+		if (!file) return [];
 		const raw = this.app.metadataCache.getFileCache(file)?.headings ?? [];
 		return raw.map((h) => ({
 			heading: h.heading,
@@ -32,14 +24,23 @@ export class ObsidianNoteReader implements NoteReader {
 		}));
 	}
 
-	async outgoingLinks(
-		file: TFile,
-		includeExternal: boolean,
-		excluded: ExcludeMatcher,
-	): Promise<OutgoingLink[]> {
-		const external =
-			includeExternal && file.extension === "md" ? await this.readExternalLinks(file) : [];
+	internalOutgoingLinks(notePath: string, excluded: ExcludeMatcher): OutgoingLink[] {
+		const file = this.getFile(notePath);
+		if (!file) return [];
+		return this.collectLinks(file, [], excluded);
+	}
+
+	async outgoingLinksWithExternal(notePath: string, excluded: ExcludeMatcher): Promise<OutgoingLink[] | null> {
+		const file = this.getFile(notePath);
+		if (!file || file.extension.toLowerCase() !== "md") return null;
+		const external = await this.readExternalLinks(file);
+		if (external.length === 0) return null;
 		return this.collectLinks(file, external, excluded);
+	}
+
+	private getFile(notePath: string): TFile | null {
+		const file = this.app.vault.getAbstractFileByPath(notePath);
+		return file instanceof TFile ? file : null;
 	}
 
 	private async readExternalLinks(file: TFile): Promise<RawLink[]> {

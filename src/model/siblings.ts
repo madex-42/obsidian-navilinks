@@ -11,7 +11,6 @@ import {
 	parentPath,
 } from "./folderNote";
 import { ExcludeMatcher } from "./glob";
-import { priorityRank } from "./priority";
 import { ROOT, VaultView } from "./vaultAdapter";
 
 const TIER: Record<Entry["kind"], number> = {
@@ -24,17 +23,11 @@ const TIER: Record<Entry["kind"], number> = {
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
 /**
- * Priority notes first (by rule order), then tiers: Folder Notes, Folders,
- * Notes, Files; alphabetical within each tier.
+ * Standard tier sorting: Folder Notes, Folders, Notes, Files;
+ * natural alphabetical order within each tier.
  */
-export function sortEntries(vault: VaultView, entries: Entry[]): Entry[] {
-	const rules = vault.priorityRules();
-	const rank = new Map<string, number>();
-	for (const entry of entries) rank.set(entryKey(entry), priorityRank(vault, entry, rules));
-
+export function sortEntries(entries: Entry[]): Entry[] {
 	return [...entries].sort((a, b) => {
-		const byRank = (rank.get(entryKey(a)) ?? 0) - (rank.get(entryKey(b)) ?? 0);
-		if (byRank !== 0) return byRank;
 		const tier = TIER[a.kind] - TIER[b.kind];
 		if (tier !== 0) return tier;
 		return collator.compare(a.name, b.name);
@@ -58,7 +51,6 @@ function listChildren(
 		}
 	}
 	return sortEntries(
-		vault,
 		entries.filter((entry) => !isEntryExcluded(vault, entry, excluded)),
 	);
 }

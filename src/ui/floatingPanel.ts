@@ -9,11 +9,11 @@ const ITEM_SELECTOR = '[role="menuitem"]:not([aria-disabled="true"]), [role="tre
 
 /**
  * Shared base for floating panels (downward popovers and covering overlay selectors).
- * Owns single-active-panel lifecycle, DOM mounting, trigger open/ARIA state,
+ * Owns single-active-panel-per-document lifecycle, DOM mounting, trigger open/ARIA state,
  * dismissal listeners, and ArrowUp/ArrowDown keyboard focus cycling.
  */
 export abstract class FloatingPanel {
-	private static root: FloatingPanel | null = null;
+	private static readonly activeByDoc = new Map<Document, FloatingPanel>();
 
 	protected el: HTMLElement | null = null;
 	private readonly cleanups: Array<() => void> = [];
@@ -23,21 +23,31 @@ export abstract class FloatingPanel {
 		private readonly role: FloatingPanelRole,
 	) {}
 
-	static closeCurrent(): void {
-		FloatingPanel.root?.close();
+	/** Closes the active panel in `doc`, or all active panels across windows when `doc` is omitted. */
+	static closeCurrent(doc?: Document): void {
+		if (doc) {
+			FloatingPanel.activeByDoc.get(doc)?.close();
+			return;
+		}
+		for (const panel of [...FloatingPanel.activeByDoc.values()]) {
+			panel.close();
+		}
 	}
 
-	/** Closes the current panel only if its anchor lives inside `container`. */
+	/** Closes the active panel in `container`'s document only if its anchor lives inside `container`. */
 	static closeIfInside(container: HTMLElement | null): void {
-		if (container && FloatingPanel.root && container.contains(FloatingPanel.root.anchor)) {
-			FloatingPanel.root.close();
+		if (!container) return;
+		const active = FloatingPanel.activeByDoc.get(container.ownerDocument);
+		if (active && container.contains(active.anchor)) {
+			active.close();
 		}
 	}
 
 	/** Opens a panel for the anchor, or closes it when that anchor's panel is already open. */
 	protected static toggleFor(anchor: HTMLElement, create: () => FloatingPanel): void {
-		if (FloatingPanel.root?.anchor === anchor) {
-			FloatingPanel.closeCurrent();
+		const doc = anchor.ownerDocument;
+		if (FloatingPanel.activeByDoc.get(doc)?.anchor === anchor) {
+			FloatingPanel.closeCurrent(doc);
 			return;
 		}
 		create().open();
@@ -50,8 +60,8 @@ export abstract class FloatingPanel {
 		const doc = this.anchor.ownerDocument;
 		const win = doc.defaultView ?? window;
 
-		FloatingPanel.closeCurrent();
-		FloatingPanel.root = this;
+		FloatingPanel.closeCurrent(doc);
+		FloatingPanel.activeByDoc.set(doc, this);
 
 		const el = doc.body.createDiv({ cls: "navilinks-popover", attr: { role: this.role } });
 		this.el = el;
@@ -87,13 +97,14 @@ export abstract class FloatingPanel {
 
 	close(): void {
 		if (!this.el) return;
+		const doc = this.anchor.ownerDocument;
 		for (const cleanup of this.cleanups.splice(0)) cleanup();
 		this.el.remove();
 		this.el = null;
 		this.anchor.removeClass("is-open");
 		this.anchor.setAttribute("aria-expanded", "false");
-		if (FloatingPanel.root === this) {
-			FloatingPanel.root = null;
+		if (FloatingPanel.activeByDoc.get(doc) === this) {
+			FloatingPanel.activeByDoc.delete(doc);
 		}
 	}
 

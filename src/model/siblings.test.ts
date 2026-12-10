@@ -130,8 +130,7 @@ test("listFolderEntries omits media and documents when includeMedia is false and
 });
 
 test("sortEntries orders tiers: Folder Notes, then Folders, then Notes, then Files", () => {
-	const emptyVault = new FakeVault([]);
-	const sorted = sortEntries(emptyVault, [
+	const sorted = sortEntries([
 		{ kind: "file", path: "pic.png", name: "pic" },
 		{ kind: "note", path: "Zed.md", name: "Zed" },
 		{ kind: "folder", path: "Alpha", name: "Alpha" },
@@ -144,8 +143,7 @@ test("sortEntries orders tiers: Folder Notes, then Folders, then Notes, then Fil
 });
 
 test("sortEntries orders alphabetically within a tier, case-insensitively", () => {
-	const emptyVault = new FakeVault([]);
-	const sorted = sortEntries(emptyVault, [
+	const sorted = sortEntries([
 		{ kind: "note", path: "beta.md", name: "beta" },
 		{ kind: "note", path: "Alpha.md", name: "Alpha" },
 	]);
